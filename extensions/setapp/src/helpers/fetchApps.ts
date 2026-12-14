@@ -71,15 +71,15 @@ async function getInstalledApps() {
 
     for (let i = 0; i < files.length; i++) {
       const filename = files[i].trim();
-      if (filename === "Icon") {
+      if (!filename.endsWith(".app")) {
         continue;
       }
       const filePath = path.join(setappPath, filename, "Contents", "Info.plist");
 
       try {
         const info = plist.parse(fs.readFileSync(filePath, "utf8")) as plist.PlistObject;
-        if (info) {
-          apps.push({ bundle_id: info.CFBundleIdentifier as string, path: path.join(setappPath, filename) });
+        if (typeof info?.CFBundleIdentifier === "string") {
+          apps.push({ bundle_id: info.CFBundleIdentifier, path: path.join(setappPath, filename) });
         }
       } catch (err) {
         console.error(err);
@@ -110,5 +110,5 @@ export async function getApps() {
   const appsWithInstalledFlag = flagInstalledApps(apps, installedApps);
   cache.set("apps", JSON.stringify(appsWithInstalledFlag));
   cache.set("lastSync", Date.now().toString());
-  return apps;
+  return appsWithInstalledFlag;
 }
