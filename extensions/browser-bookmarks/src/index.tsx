@@ -14,6 +14,7 @@ import {
 import { runAppleScript, useCachedPromise, useCachedState } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 
+import { openEdgeProfile } from "./utils/edgeProfile";
 import PermissionErrorScreen from "./components/PermissionErrorScreen";
 import SelectBrowsers from "./components/SelectBrowsers";
 import useArcBookmarks from "./hooks/useArcBookmarks";
@@ -29,7 +30,7 @@ import useChromeDevBookmarks from "./hooks/useChromeDevBookmarks";
 import useCometBookmarks from "./hooks/useCometBookmarks";
 import useDiaBookmarks from "./hooks/useDiaBookmarks";
 import useDuckDuckGoBookmarks from "./hooks/useDuckDuckGoBookmarks";
-import useEdgeBookmarks from "./hooks/useEdgeBookmarks";
+import useEdgeBookmarks, { EDGE_BOOKMARKS_PATH } from "./hooks/useEdgeBookmarks";
 import useEdgeCanaryBookmarks from "./hooks/useEdgeCanaryBookmarks";
 import useEdgeDevBookmarks from "./hooks/useEdgeDevBookmarks";
 import useFirefoxBookmarks from "./hooks/useFirefoxBookmarks";
@@ -64,6 +65,7 @@ import { BookmarkFrecency, getBookmarkFrecency } from "./utils/frecency";
 import { hasChromiumPermissionError, isFileAccessPermissionError } from "./utils/chromiumProfiles";
 
 type Bookmark = {
+  profile?: string;
   id: string;
   browser: string;
   title: string;
@@ -748,32 +750,58 @@ export default function Command() {
       {filteredBookmarks.slice(0, 100).map((item) => {
         const bookmarkBrowserApplication = browserBundleToApp(item.browser);
 
+        const isEdge = IS_MACOS && item.browser === BROWSERS_BUNDLE_ID.edge;
+        const profile = isEdge ? edge.profiles.find((entry) => entry.path === item.profile) : undefined;
+
+        async function openInSourceBrowser(mode: BrowserOpenMode) {
+          if (isEdge) {
+            // Edge's AppleScript targets the front window, which can belong to another profile.
+            if (!profile || !bookmarkBrowserApplication || profile.path !== edge.currentProfile) {
+              await showToast({
+                style: Toast.Style.Failure,
+                title: "Edge Profile Unavailable",
+                message: "Refresh bookmarks and try again.",
+              });
+              return;
+            }
+            try {
+              await openEdgeProfile(
+                bookmarkBrowserApplication.path,
+                EDGE_BOOKMARKS_PATH,
+                profile.path,
+                item.url,
+                mode === "new-window",
+              );
+            } catch {
+              await showToast({ style: Toast.Style.Failure, title: "Could Not Open Bookmark in Edge" });
+              return;
+            }
+            await closeMainWindow();
+          } else if (supportsBrowserAutomation(item.browser) && (mode !== "current-tab" || replaceCurrentTab)) {
+            await openWithBrowserAutomation(item.url, item.browser, mode, bookmarkBrowserApplication);
+          } else {
+            await open(item.url, bookmarkBrowserApplication);
+          }
+          await updateFrecency(item);
+        }
+
         return (
           <List.Item
             key={item.id}
             icon={getBookmarkIcon(item.url, item.favicon)}
             title={item.title}
             subtitle={showDomain ? item.domain : ""}
-            accessories={item.folder ? [{ icon: Icon.Folder, tag: item.folder }] : []}
+            accessories={[
+              ...(profile && edge.profiles.length > 1 ? [{ text: profile.name }] : []),
+              ...(item.folder ? [{ icon: Icon.Folder, tag: item.folder }] : []),
+            ]}
             actions={
               <ActionPanel>
                 {openBookmarkBrowser ? (
                   <Action
                     title="Open in Browser"
                     icon={Icon.Globe}
-                    onAction={async () => {
-                      if (replaceCurrentTab && supportsBrowserAutomation(item.browser)) {
-                        await openWithBrowserAutomation(
-                          item.url,
-                          item.browser,
-                          "current-tab",
-                          bookmarkBrowserApplication,
-                        );
-                      } else {
-                        await open(item.url, bookmarkBrowserApplication);
-                      }
-                      await updateFrecency(item);
-                    }}
+                    onAction={() => openInSourceBrowser("current-tab")}
                   />
                 ) : (
                   <Action
@@ -792,14 +820,7 @@ export default function Command() {
                     title="Open in New Browser Tab"
                     icon={Icon.NewDocument}
                     shortcut={{ modifiers: ["cmd"], key: "enter" }}
-                    onAction={async () => {
-                      if (supportsBrowserAutomation(item.browser)) {
-                        await openWithBrowserAutomation(item.url, item.browser, "new-tab", bookmarkBrowserApplication);
-                      } else {
-                        await open(item.url, bookmarkBrowserApplication);
-                      }
-                      await updateFrecency(item);
-                    }}
+                    onAction={() => openInSourceBrowser("new-tab")}
                   />
                 ) : null}
 
@@ -808,10 +829,7 @@ export default function Command() {
                     title="Open in New Browser Window"
                     icon={Icon.AppWindow}
                     shortcut={{ modifiers: ["shift"], key: "enter" }}
-                    onAction={async () => {
-                      await openWithBrowserAutomation(item.url, item.browser, "new-window", bookmarkBrowserApplication);
-                      await updateFrecency(item);
-                    }}
+                    onAction={() => openInSourceBrowser("new-window")}
                   />
                 ) : null}
 

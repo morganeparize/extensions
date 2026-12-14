@@ -126,6 +126,7 @@ export default function useChromiumBookmarks(
       const otherRoot = root.roots.other;
 
       return {
+        profile,
         bookmarks: [...getBookmarksWithSearchFolder(toolbarRoot), ...getBookmarksWithSearchFolder(otherRoot)],
         folders: [...(toolbarRoot ? getFolders(toolbarRoot) : []), ...(otherRoot ? getFolders(otherRoot) : [])],
       };
@@ -139,6 +140,7 @@ export default function useChromiumBookmarks(
         ...bookmark,
         id: `${bookmark.id}-${browserBundleId}`,
         browser: browserBundleId,
+        profile: data?.profile,
       };
     });
   }, [data, browserBundleId]);

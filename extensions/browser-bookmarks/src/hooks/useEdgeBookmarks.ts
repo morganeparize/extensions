@@ -3,7 +3,7 @@ import { homedir } from "os";
 import { BROWSERS_BUNDLE_ID, getBrowserDataPath } from "./useAvailableBrowsers";
 import useChromiumBookmarks from "./useChromiumBookmarks";
 
-const EDGE_BOOKMARKS_PATH = getBrowserDataPath(
+export const EDGE_BOOKMARKS_PATH = getBrowserDataPath(
   BROWSERS_BUNDLE_ID.edge,
   `${homedir()}/Library/Application Support/Microsoft Edge`,
 );
