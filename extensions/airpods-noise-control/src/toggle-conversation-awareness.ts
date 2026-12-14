@@ -1,18 +1,8 @@
-import {
-  closeMainWindow,
-  getPreferenceValues,
-  showHUD,
-  updateCommandMetadata,
-} from "@raycast/api";
-import { execAirPodsMenu } from "./airpods-menu";
-import { Prefs } from "./type";
+import { closeMainWindow, getPreferenceValues } from "@raycast/api";
+import { switchMode } from "./local";
 
 export default async function main() {
-  const prefs = getPreferenceValues<Prefs>();
+  const prefs = getPreferenceValues<Preferences.ToggleConversationAwareness>();
   await closeMainWindow();
-  const res = await execAirPodsMenu(prefs, "");
-  if (prefs.showHudCA && res) {
-    showHUD(res);
-    await updateCommandMetadata({ subtitle: `Status: ${res}` });
-  }
+  await switchMode([], prefs.showHudCA);
 }
