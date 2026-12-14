@@ -1,9 +1,8 @@
-import { exec } from "child_process";
 import { Action, LocalStorage, Tool } from "@raycast/api";
 import { Process } from "../types";
 import { isCriticalProcess, isDifferentProcess, isValidProcessId, killOnWindows } from "../utils/kill";
-import { getKillCommand, getPlatformSpecificErrorHelp, isWindows } from "../utils/platform";
-import { fetchRunningProcesses } from "../utils/process";
+import { getPlatformSpecificErrorHelp, isWindows } from "../utils/platform";
+import { fetchRunningProcesses, terminateProcess } from "../utils/process";
 
 /**
  * Input type for killing a process
@@ -122,20 +121,15 @@ export default async function killProcess(input: Input) {
     );
   }
 
-  return new Promise((resolve, reject) => {
-    const command = getKillCommand(input.id, input.force);
-
-    exec(command, (killErr) => {
-      if (killErr) {
-        const errorHelp = getPlatformSpecificErrorHelp("kill", input.force || false);
-        const error = new Error(`${errorHelp.title}: ${killErr.message}`);
-        reject(error);
-        return;
-      }
-
-      resolve(killed);
-    });
-  });
+  let exited;
+  try {
+    exited = await terminateProcess(input.id, input.force);
+  } catch (error) {
+    const help = getPlatformSpecificErrorHelp("kill", input.force || false);
+    throw new Error(`${help.title}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (!exited) throw new Error("Process is still running. Check for unsaved work.");
+  return killed;
 }
 
 /**

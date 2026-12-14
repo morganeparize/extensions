@@ -21,14 +21,6 @@ export type CommandSpec = {
  */
 const MAC_PS_ENV = { LC_ALL: "en_US.UTF-8" };
 
-/**
- * Encode a PowerShell script to Base64 for safe execution via -EncodedCommand
- * This avoids shell escaping issues with special characters like $
- */
-function encodePowerShellCommand(script: string): string {
-  return Buffer.from(script, "utf16le").toString("base64");
-}
-
 function quotePosixShellArgument(value: string): string {
   return `'${value.replace(/'/g, "'\\''")}'`;
 }
@@ -52,7 +44,7 @@ export function getKillCommand(pid: number, force = false): string {
   if (isWindows) {
     return force ? `taskkill /F /PID ${pid}` : `taskkill /PID ${pid}`;
   }
-  return force ? `zsh -c 'sudo kill -9 ${pid}'` : `kill -9 ${pid}`;
+  return force ? `zsh -c 'sudo kill -9 ${pid}'` : `kill -TERM ${pid}`;
 }
 
 export function getKillTreeCommand(pid: number, force = false): string {
@@ -138,23 +130,6 @@ export function getRestartCommand(process: Process): string | null {
   }
 
   return null;
-}
-
-export function getProcessRunningCheckCommand(pid: number): string {
-  if (isWindows) {
-    const script = `
-$process = Get-Process -Id ${pid} -ErrorAction SilentlyContinue
-if ($null -eq $process) { exit 1 }
-exit 0
-`;
-    return `powershell -NoLogo -NoProfile -EncodedCommand ${encodePowerShellCommand(script)}`;
-  }
-
-  if (isMac) {
-    return `ps -p ${pid} >/dev/null 2>&1`;
-  }
-
-  return `kill -0 ${pid}`;
 }
 
 /**

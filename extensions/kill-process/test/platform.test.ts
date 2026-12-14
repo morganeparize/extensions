@@ -36,6 +36,7 @@ test("quotes a process name for the macOS kill all command", () => {
 
 test("builds the kill command for one process id", () => {
   // Fails if the platform branches are ever swapped; the expected text depends on where it runs.
-  const expected = process.platform === "win32" ? "taskkill /PID 42" : "kill -9 42";
+  const expected = process.platform === "win32" ? "taskkill /PID 42" : "kill -TERM 42";
   assert.equal(getKillCommand(42), expected);
+  if (process.platform !== "win32") assert.match(getKillCommand(42, true), /kill -9 42/);
 });

@@ -507,7 +507,7 @@ export default function ProcessList() {
           Toast.Style.Failure,
           `${job.subject} ${is} Still Running`,
           "It was asked to close and did not. It may be waiting for you to save your work.",
-          { title: "Force Kill", onAction: () => runKill(job, true) },
+          isWindows ? { title: "Force Kill", onAction: () => runKill(job, true) } : undefined,
         );
       } else if (result.outcome === "cancelled") {
         report(Toast.Style.Failure, `Canceled Killing ${job.subject}`, "Administrator access was not granted.");

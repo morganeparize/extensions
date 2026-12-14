@@ -3,7 +3,7 @@ import { constants } from "fs";
 import { access } from "fs/promises";
 import { win32 } from "path";
 import { Process } from "../types";
-import { killElevatedOnWindows, killOnWindows, KillResult, KillTarget } from "./kill";
+import { isValidProcessId, killElevatedOnWindows, killOnWindows, KillResult, KillTarget } from "./kill";
 import type { CommandSpec } from "./platform";
 import {
   isWindows,
@@ -11,7 +11,6 @@ import {
   getKillCommand,
   getKillTreeCommand,
   getProcessListCommandSpec,
-  getProcessRunningCheckCommand,
   getRestartLaunchPath,
   getRestartCommand,
   getPlatformSpecificErrorHelp,
@@ -59,27 +58,30 @@ function sleepForProcessExitPollInterval(): Promise<void> {
   });
 }
 
-async function isProcessRunning(processId: number): Promise<boolean> {
+export function isProcessRunning(processId: number): boolean {
   try {
-    await executeCommand(getProcessRunningCheckCommand(processId));
+    process.kill(processId, 0);
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ESRCH") return false;
+    if (code === "EPERM") return true;
+    throw error;
   }
 }
 
-async function waitForProcessExit(processId: number): Promise<void> {
+async function waitForProcessExit(processId: number): Promise<boolean> {
   const timeoutAt = Date.now() + PROCESS_EXIT_TIMEOUT_MS;
 
   while (Date.now() < timeoutAt) {
-    if (!(await isProcessRunning(processId))) {
-      return;
+    if (!isProcessRunning(processId)) {
+      return true;
     }
 
     await sleepForProcessExitPollInterval();
   }
 
-  throw new Error("The process did not fully exit before restart.");
+  return !isProcessRunning(processId);
 }
 
 async function assertRestartLaunchPathExists(process: Process): Promise<void> {
@@ -184,8 +186,10 @@ export async function fetchRunningProcesses(): Promise<Process[]> {
     .filter((p) => p.processName !== "");
 }
 
-export async function terminateProcess(processId: number, force = false): Promise<void> {
+export async function terminateProcess(processId: number, force = false): Promise<boolean> {
+  if (!isValidProcessId(processId)) throw new Error("Invalid process ID");
   await executeCommand(getKillCommand(processId, force));
+  return waitForProcessExit(processId);
 }
 
 export async function terminateProcessesByName(processName: string, force = false): Promise<void> {
@@ -224,8 +228,8 @@ export async function killProcess(process: Process, targets: KillTarget[], force
 
   if (process.type === "aggregatedApp") {
     await terminateProcessTree(process.id, force);
-  } else {
-    await terminateProcess(process.id, force);
+  } else if (!(await terminateProcess(process.id, force))) {
+    return { outcome: "still-running", survivors: targets, forced: force };
   }
   return { outcome: "killed", survivors: [], forced: force };
 }
@@ -337,6 +341,6 @@ export async function restartProcess(process: Process, targets: KillTarget[], fo
     throw new Error(message);
   }
 
-  await waitForProcessExit(process.id);
+  if (!(await waitForProcessExit(process.id))) throw new Error("The process did not fully exit before restart.");
   await relaunchProcess(process);
 }
