@@ -1,16 +1,17 @@
-import { ActionPanel, Action, List, Icon, Keyboard } from "@raycast/api";
+import { ActionPanel, Action, List, Icon, Keyboard, getPreferenceValues } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
 import { useState } from "react";
-import { URLSearchParams } from "node:url";
+import { storefrontCountry } from "./storefront";
 import { useDebounce } from "@uidotdev/usehooks";
 
 const Command = () => {
   const API = "https://itunes.apple.com/search?media=software&entity=macSoftware";
+  const [country] = useState(() => storefrontCountry(getPreferenceValues<Preferences>().country));
   const [searchText, setSearchText] = useState("");
   const debouncedSearchTerm = useDebounce(searchText, 1000);
 
   const queryUrl =
-    debouncedSearchTerm.length === 0 ? "" : API + "&" + new URLSearchParams({ term: debouncedSearchTerm });
+    debouncedSearchTerm.length === 0 ? "" : API + "&" + new URLSearchParams({ term: debouncedSearchTerm, country });
 
   const { data, isLoading } = useFetch(queryUrl, {
     execute: queryUrl !== "",
@@ -24,7 +25,7 @@ const Command = () => {
       searchBarPlaceholder="Search Mac App Store..."
       throttle
     >
-      <List.Section title="Results" subtitle={data?.length + ""}>
+      <List.Section title="Results" subtitle={data?.length.toString()}>
         {data?.map((searchResult) => (
           <SearchListItem key={searchResult.id} searchResult={searchResult} />
         ))}

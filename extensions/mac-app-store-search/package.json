@@ -16,6 +16,16 @@
     "Developer Tools"
   ],
   "license": "MIT",
+  "preferences": [
+    {
+      "name": "country",
+      "type": "textfield",
+      "title": "App Store Country",
+      "description": "Two-letter country code to override the system region.",
+      "placeholder": "Automatic (e.g. BE)",
+      "required": false
+    }
+  ],
   "commands": [
     {
       "name": "index",
